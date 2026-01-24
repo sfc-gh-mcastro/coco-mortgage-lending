@@ -171,6 +171,33 @@ snow sql -c <your_connection> -q "SELECT COUNT(*) FROM COCO_MORTGAGE_LENDING_ML.
 | Precision (Deny) | >= 0.70 |
 | Recall (Deny) | >= 0.65 |
 
+## Model Versions
+
+| Version | Approach | Script |
+|---------|----------|--------|
+| v1 | Baseline XGBoost | `scripts/train_model.py` |
+| v2_threshold | Optimized decision threshold | `scripts/train_model_v2_threshold.py` |
+| v3_features | Enhanced county features | `scripts/train_model_v3_features.py` |
+| v4_tuned | Hyperparameter tuning + Experiment Tracking | `scripts/train_model_v4_tuned.py` |
+| v5_ensemble | All improvements combined | `scripts/train_model_v5_ensemble.py` |
+
+### Training Model Versions
+
+```bash
+# First, create enhanced features (required for v3 and v5)
+snow sql -c <your_connection> -f scripts/setup/02_county_features.sql
+
+# Train individual model versions
+python scripts/train_model_v2_threshold.py    # Threshold optimization
+python scripts/train_model_v3_features.py     # Enhanced features
+python scripts/train_model_v4_tuned.py        # HPO with experiment tracking
+python scripts/train_model_v5_ensemble.py     # Full ensemble
+```
+
+### View Experiments in Snowsight
+
+Navigate to **AI & ML → Experiments** to compare model runs and metrics.
+
 ## Snowflake Objects
 
 | Object Type | Name |
