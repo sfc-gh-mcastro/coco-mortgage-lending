@@ -39,7 +39,7 @@ coco-mortgage-lending/
 - Python 3.10+
 - [Snowflake CLI (snow)](https://docs.snowflake.com/en/developer-guide/snowflake-cli-v2/index)
 - Snowflake account with appropriate permissions
-- Connection named `mcastro` configured in Snow CLI
+- A connection configured in Snow CLI (see `~/.snowflake/connections.toml`)
 
 ## Setup Instructions
 
@@ -62,16 +62,16 @@ Edit `.env` with your credentials:
 
 ```env
 # Snowflake Connection Parameters
-SNOWFLAKE_ACCOUNT=SFSEEUROPE-MCASTRO_AWS1_USWEST2
-SNOWFLAKE_USER=mcastro
+SNOWFLAKE_ACCOUNT=<your_account>
+SNOWFLAKE_USER=<your_username>
 SNOWFLAKE_PASSWORD=<your_password>
-SNOWFLAKE_ROLE=ACCOUNTADMIN
+SNOWFLAKE_ROLE=<your_role>
 SNOWFLAKE_WAREHOUSE=COCO_ML_WH_S
 SNOWFLAKE_DATABASE=COCO_MORTGAGE_LENDING_ML
 SNOWFLAKE_SCHEMA=RAW
 
 # Snow CLI Connection Name
-SNOW_CONNECTION=mcastro
+SNOW_CONNECTION=<your_connection_name>
 ```
 
 ### 3. Run Infrastructure Setup
@@ -79,8 +79,8 @@ SNOW_CONNECTION=mcastro
 Execute the infrastructure SQL script using Snow CLI:
 
 ```bash
-# Using Snow CLI with connection name
-snow sql -c mcastro -f scripts/setup/01_infrastructure.sql
+# Using Snow CLI with your connection name
+snow sql -c <your_connection> -f scripts/setup/01_infrastructure.sql
 ```
 
 This creates:
@@ -96,10 +96,10 @@ This creates:
 unzip data/MORTGAGE_LENDING_DEMO_DATA.csv.zip -d data/
 
 # Upload to Snowflake stage
-snow sql -c mcastro -q "PUT file://$(pwd)/data/MORTGAGE_LENDING_DEMO_DATA.csv @COCO_MORTGAGE_LENDING_ML.RAW.DATA_STAGE AUTO_COMPRESS=TRUE OVERWRITE=TRUE"
+snow sql -c <your_connection> -q "PUT file://$(pwd)/data/MORTGAGE_LENDING_DEMO_DATA.csv @COCO_MORTGAGE_LENDING_ML.RAW.DATA_STAGE AUTO_COMPRESS=TRUE OVERWRITE=TRUE"
 
 # Load data into table
-snow sql -c mcastro -q "
+snow sql -c <your_connection> -q "
 COPY INTO COCO_MORTGAGE_LENDING_ML.RAW.MORTGAGE_APPLICATIONS_RAW (
     LOAN_ID, TS, LOAN_TYPE_NAME, LOAN_PURPOSE_NAME,
     APPLICANT_INCOME_000S, LOAN_AMOUNT_000S, COUNTY_NAME,
@@ -144,14 +144,14 @@ jupyter notebook
 
 ```bash
 # 1. Setup infrastructure
-snow sql -c mcastro -f scripts/setup/01_infrastructure.sql
+snow sql -c <your_connection> -f scripts/setup/01_infrastructure.sql
 
 # 2. Extract and load data
 unzip -o data/MORTGAGE_LENDING_DEMO_DATA.csv.zip -d data/
-snow sql -c mcastro -q "PUT file://$(pwd)/data/MORTGAGE_LENDING_DEMO_DATA.csv @COCO_MORTGAGE_LENDING_ML.RAW.DATA_STAGE AUTO_COMPRESS=TRUE OVERWRITE=TRUE"
+snow sql -c <your_connection> -q "PUT file://$(pwd)/data/MORTGAGE_LENDING_DEMO_DATA.csv @COCO_MORTGAGE_LENDING_ML.RAW.DATA_STAGE AUTO_COMPRESS=TRUE OVERWRITE=TRUE"
 
 # 3. Verify data loaded
-snow sql -c mcastro -q "SELECT COUNT(*) FROM COCO_MORTGAGE_LENDING_ML.RAW.MORTGAGE_APPLICATIONS_RAW"
+snow sql -c <your_connection> -q "SELECT COUNT(*) FROM COCO_MORTGAGE_LENDING_ML.RAW.MORTGAGE_APPLICATIONS_RAW"
 ```
 
 ## Data Summary
