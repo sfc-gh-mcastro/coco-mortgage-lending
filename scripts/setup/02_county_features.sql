@@ -1,0 +1,144 @@
+-- ============================================================================
+-- County Risk Features for Model v3 and v5
+-- Creates aggregate features at county level for enhanced model performance
+-- ============================================================================
+
+USE ROLE ACCOUNTADMIN;
+USE WAREHOUSE COCO_ML_WH_M;
+USE DATABASE COCO_MORTGAGE_LENDING_ML;
+
+-- ============================================================================
+-- COUNTY RISK FEATURES TABLE
+-- Aggregated statistics by county for feature engineering
+-- ============================================================================
+
+CREATE OR REPLACE TABLE FEATURES.COUNTY_RISK_FEATURES AS
+WITH county_stats AS (
+    SELECT 
+        COUNTY_NAME,
+        COUNT(*) AS TOTAL_APPLICATIONS,
+        SUM(CASE WHEN MORTGAGERESPONSE = 0 THEN 1 ELSE 0 END) AS DENIAL_COUNT,
+        SUM(CASE WHEN MORTGAGERESPONSE = 1 THEN 1 ELSE 0 END) AS APPROVAL_COUNT,
+        AVG(LOAN_AMOUNT_000S) AS AVG_LOAN_AMOUNT,
+        MEDIAN(LOAN_AMOUNT_000S) AS MEDIAN_LOAN_AMOUNT,
+        STDDEV(LOAN_AMOUNT_000S) AS STDDEV_LOAN_AMOUNT,
+        AVG(APPLICANT_INCOME_000S) AS AVG_INCOME,
+        MEDIAN(APPLICANT_INCOME_000S) AS MEDIAN_INCOME,
+        AVG(CASE WHEN APPLICANT_INCOME_000S > 0 
+            THEN LOAN_AMOUNT_000S / APPLICANT_INCOME_000S 
+            ELSE NULL END) AS AVG_LOAN_TO_INCOME
+    FROM RAW.MORTGAGE_APPLICATIONS_RAW
+    GROUP BY COUNTY_NAME
+)
+SELECT 
+    COUNTY_NAME,
+    TOTAL_APPLICATIONS,
+    DENIAL_COUNT,
+    APPROVAL_COUNT,
+    ROUND(DENIAL_COUNT::FLOAT / NULLIF(TOTAL_APPLICATIONS, 0), 4) AS COUNTY_DENIAL_RATE,
+    ROUND(APPROVAL_COUNT::FLOAT / NULLIF(TOTAL_APPLICATIONS, 0), 4) AS COUNTY_APPROVAL_RATE,
+    ROUND(AVG_LOAN_AMOUNT, 2) AS COUNTY_AVG_LOAN_AMOUNT,
+    ROUND(MEDIAN_LOAN_AMOUNT, 2) AS COUNTY_MEDIAN_LOAN_AMOUNT,
+    ROUND(STDDEV_LOAN_AMOUNT, 2) AS COUNTY_STDDEV_LOAN_AMOUNT,
+    ROUND(AVG_INCOME, 2) AS COUNTY_AVG_INCOME,
+    ROUND(MEDIAN_INCOME, 2) AS COUNTY_MEDIAN_INCOME,
+    ROUND(AVG_LOAN_TO_INCOME, 4) AS COUNTY_AVG_LTI,
+    -- Risk tier based on denial rate
+    CASE 
+        WHEN DENIAL_COUNT::FLOAT / NULLIF(TOTAL_APPLICATIONS, 0) >= 0.30 THEN 'HIGH_RISK'
+        WHEN DENIAL_COUNT::FLOAT / NULLIF(TOTAL_APPLICATIONS, 0) >= 0.20 THEN 'MEDIUM_RISK'
+        ELSE 'LOW_RISK'
+    END AS COUNTY_RISK_TIER
+FROM county_stats;
+
+-- Verify county features
+SELECT * FROM FEATURES.COUNTY_RISK_FEATURES ORDER BY COUNTY_DENIAL_RATE DESC LIMIT 10;
+
+-- ============================================================================
+-- ENHANCED MORTGAGE FEATURES TABLE
+-- Combines base features with county risk features for model v3/v5
+-- ============================================================================
+
+CREATE OR REPLACE TABLE FEATURES.MORTGAGE_FEATURES_ENHANCED AS
+SELECT 
+    -- Base features
+    m.LOAN_ID,
+    m.TS,
+    m.LOAN_TYPE_NAME,
+    m.LOAN_PURPOSE_NAME,
+    m.APPLICANT_INCOME_000S,
+    m.LOAN_AMOUNT_000S,
+    m.COUNTY_NAME,
+    m.MORTGAGERESPONSE,
+    
+    -- Derived features (from v1)
+    COALESCE(m.LOAN_TO_INCOME_RATIO, 0) AS LOAN_TO_INCOME_RATIO,
+    m.INCOME_AVAILABLE_FLAG,
+    m.APPLICATION_MONTH,
+    m.APPLICATION_DAY_OF_WEEK,
+    m.APPLICATION_QUARTER,
+    
+    -- NEW: County risk features
+    c.COUNTY_DENIAL_RATE,
+    c.COUNTY_APPROVAL_RATE,
+    c.COUNTY_AVG_LOAN_AMOUNT,
+    c.COUNTY_MEDIAN_LOAN_AMOUNT,
+    c.COUNTY_AVG_INCOME,
+    c.COUNTY_AVG_LTI,
+    c.COUNTY_RISK_TIER,
+    
+    -- NEW: Relative features (loan vs county averages)
+    ROUND(m.LOAN_AMOUNT_000S / NULLIF(c.COUNTY_AVG_LOAN_AMOUNT, 0), 4) AS LOAN_VS_COUNTY_AVG,
+    ROUND(m.LOAN_AMOUNT_000S / NULLIF(c.COUNTY_MEDIAN_LOAN_AMOUNT, 0), 4) AS LOAN_VS_COUNTY_MEDIAN,
+    ROUND(m.APPLICANT_INCOME_000S / NULLIF(c.COUNTY_AVG_INCOME, 0), 4) AS INCOME_VS_COUNTY_AVG,
+    
+    -- NEW: Loan amount bins
+    CASE 
+        WHEN m.LOAN_AMOUNT_000S < 100 THEN 'SMALL'
+        WHEN m.LOAN_AMOUNT_000S < 300 THEN 'MEDIUM'
+        WHEN m.LOAN_AMOUNT_000S < 500 THEN 'LARGE'
+        ELSE 'JUMBO'
+    END AS LOAN_AMOUNT_BIN,
+    
+    -- NEW: Loan type + purpose combination
+    m.LOAN_TYPE_NAME || '_' || m.LOAN_PURPOSE_NAME AS LOAN_TYPE_PURPOSE_COMBO,
+    
+    -- NEW: Income percentile within county (approximation)
+    PERCENT_RANK() OVER (PARTITION BY m.COUNTY_NAME ORDER BY m.APPLICANT_INCOME_000S) AS INCOME_PERCENTILE_IN_COUNTY,
+    
+    -- NEW: Loan amount percentile within county
+    PERCENT_RANK() OVER (PARTITION BY m.COUNTY_NAME ORDER BY m.LOAN_AMOUNT_000S) AS LOAN_PERCENTILE_IN_COUNTY,
+    
+    -- NEW: LTI vs county average LTI
+    ROUND(COALESCE(m.LOAN_TO_INCOME_RATIO, 0) / NULLIF(c.COUNTY_AVG_LTI, 0), 4) AS LTI_VS_COUNTY_AVG
+
+FROM FEATURES.MORTGAGE_FEATURES m
+LEFT JOIN FEATURES.COUNTY_RISK_FEATURES c 
+    ON m.COUNTY_NAME = c.COUNTY_NAME;
+
+-- Verify enhanced features
+SELECT COUNT(*) AS total_rows FROM FEATURES.MORTGAGE_FEATURES_ENHANCED;
+
+-- Show sample with new features
+SELECT 
+    LOAN_ID,
+    COUNTY_NAME,
+    LOAN_AMOUNT_000S,
+    COUNTY_DENIAL_RATE,
+    COUNTY_RISK_TIER,
+    LOAN_VS_COUNTY_AVG,
+    LOAN_AMOUNT_BIN,
+    LOAN_TYPE_PURPOSE_COMBO,
+    INCOME_PERCENTILE_IN_COUNTY,
+    MORTGAGERESPONSE
+FROM FEATURES.MORTGAGE_FEATURES_ENHANCED
+LIMIT 10;
+
+-- Summary statistics
+SELECT 
+    'Enhanced Features Created' AS status,
+    COUNT(*) AS total_records,
+    COUNT(DISTINCT COUNTY_NAME) AS unique_counties,
+    AVG(COUNTY_DENIAL_RATE) AS avg_county_denial_rate,
+    COUNT(DISTINCT LOAN_TYPE_PURPOSE_COMBO) AS unique_combinations
+FROM FEATURES.MORTGAGE_FEATURES_ENHANCED;
