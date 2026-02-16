@@ -10,8 +10,8 @@
 
 | Metric | Status |
 |--------|--------|
-| Overall Progress | 60% |
-| Current Phase | Phase 1-3 MVP Complete |
+| Overall Progress | 80% |
+| Current Phase | Phase 1-4 Complete |
 | Target Completion | MVP Ready |
 | Blockers | None |
 
@@ -92,15 +92,43 @@
 
 ---
 
-### Phase 4: Observability and Monitoring 🔜 FUTURE WORK
+### Phase 4: Observability and Monitoring ✅ COMPLETE
 
 | Deliverable | Status | Notes |
 |-------------|--------|-------|
-| D4.1 - Performance monitoring dashboard | ⏳ Pending | |
-| D4.2 - Data drift detection pipeline | ⏳ Pending | |
-| D4.3 - Alert configuration for degradation | ⏳ Pending | |
-| D4.4 - Model retraining trigger criteria | ⏳ Pending | |
-| D4.5 - Documentation and runbooks | ⏳ Pending | |
+| D4.1 - Performance monitoring dashboard | ✅ Complete | `app/monitoring_dashboard.py` (Streamlit) |
+| D4.2 - Data drift detection pipeline | ✅ Complete | `CREATE MODEL MONITOR` via Snowflake ML Observability |
+| D4.3 - Alert configuration for degradation | ✅ Complete | Snowflake Alerts in `MONITORING` schema |
+| D4.4 - Model retraining trigger criteria | ✅ Complete | `docs/runbooks/model_retraining.md` |
+| D4.5 - Documentation and runbooks | ✅ Complete | `docs/runbooks/` directory |
+
+**Exit Criteria**:
+- [x] Monitoring dashboard operational (Streamlit + Snowsight)
+- [x] Drift detection running on schedule (MODEL MONITOR)
+- [x] Alerting tested and functional
+
+**Files Created**:
+- `scripts/setup/03_observability_infrastructure.sql` - DDL for MODEL MONITOR, views, alerts
+- `notebooks/04_observability_setup.ipynb` - Interactive setup notebook
+- `app/monitoring_dashboard.py` - Streamlit monitoring dashboard
+- `docs/runbooks/model_retraining.md` - Retraining procedures
+- `docs/runbooks/alert_response.md` - Alert response guide
+- `docs/runbooks/drift_investigation.md` - Drift analysis procedures
+
+**Snowflake Objects Created**:
+- Schema: `MONITORING`
+- View: `PREDICTIONS.MORTGAGE_PREDICTIONS_MONITORING`
+- Table: `PREDICTIONS.MONITORING_BASELINE`
+- Table: `MONITORING.ALERT_LOG`
+- Model Monitor: `MODELS.MORTGAGE_MODEL_MONITOR`
+- Alerts: `MONITORING.ALERT_MODEL_PERFORMANCE_CRITICAL`, `MONITORING.ALERT_DATA_DRIFT_DETECTED`
+
+**Monitoring Configuration**:
+- Refresh Interval: 1 hour
+- Aggregation Window: 1 day
+- Segment Columns: COUNTY_NAME, LOAN_TYPE_NAME
+- Performance Thresholds: Warning < 0.82 AUC, Critical < 0.78 AUC
+- Drift Thresholds: Warning PSI > 0.2, Critical PSI > 0.25
 
 ---
 
@@ -129,14 +157,22 @@ coco-mortgage-lending/
 │   ├── PRD_Mortgage_Lending_Prediction.md    # Requirements document
 │   ├── architecture.md                       # System architecture
 │   ├── changelog.md                          # Version history
-│   └── project_status.md                     # This file
+│   ├── project_status.md                     # This file
+│   └── runbooks/                             # Phase 4: Operational runbooks
+│       ├── model_retraining.md               # Retraining procedures
+│       ├── alert_response.md                 # Alert handling guide
+│       └── drift_investigation.md            # Drift analysis guide
 ├── scripts/
 │   └── setup/
-│       └── 01_infrastructure.sql             # Snowflake DDL
+│       ├── 01_infrastructure.sql             # Snowflake DDL
+│       └── 03_observability_infrastructure.sql  # Phase 4: MODEL MONITOR setup
 ├── notebooks/
 │   ├── 01_data_ingestion.ipynb              # Data loading
 │   ├── 02_feature_engineering.ipynb         # Feature Store setup
-│   └── 03_model_training.ipynb              # Model training + registry
+│   ├── 03_model_training.ipynb              # Model training + registry
+│   └── 04_observability_setup.ipynb         # Phase 4: ML Observability setup
+├── app/
+│   └── monitoring_dashboard.py              # Phase 4: Streamlit monitoring UI
 └── src/
     ├── data_quality.py                       # Validation utilities
     ├── features.py                           # Feature engineering
@@ -171,7 +207,7 @@ coco-mortgage-lending/
 |----|------------|--------|------------|
 | R1 | Class imbalance (78/22) | ✅ Mitigated | Using scale_pos_weight in XGBoost |
 | R2 | Missing income data (~4%) | ✅ Mitigated | Imputation + INCOME_AVAILABLE_FLAG |
-| R3 | County-level bias potential | ⚠️ Open | Plan: fairness metrics monitoring |
+| R3 | County-level bias potential | ✅ Mitigated | Fairness monitoring via MODEL MONITOR segments |
 
 ---
 
@@ -182,7 +218,7 @@ coco-mortgage-lending/
 | 2026-01-24 | Use XGBoost OSS via Snowpark ML | Industry standard, explainability support |
 | 2026-01-24 | SHAP explanations as Must Have | Loan officer decision support requirement |
 | 2026-01-24 | Snowflake Experiment Tracking | Native integration with Model Registry |
-| 2026-01-24 | Full Snowflake ML stack | Feature Store + Registry + Observability |
+| 2026-01-24 | Use Snowflake MODEL MONITOR | Native ML Observability for drift/performance tracking |
 | 2026-01-24 | Database: COCO_MORTGAGE_LENDING_ML | Project naming convention |
 
 ---
@@ -192,10 +228,10 @@ coco-mortgage-lending/
 1. [x] ~~Obtain stakeholder sign-off on PRD~~
 2. [x] ~~Begin Phase 1: Set up Snowflake database and schemas~~
 3. [x] ~~Load demo data into Snowflake~~
-4. [ ] Execute notebooks to train and register model
-5. [ ] Validate model performance meets target metrics
-6. [ ] Begin Phase 4: Observability setup (future)
-7. [ ] Begin Phase 5: Streamlit app development (future)
+4. [x] ~~Execute notebooks to train and register model~~
+5. [ ] Validate model performance meets target metrics (hyperparameter tuning)
+6. [x] ~~Begin Phase 4: Observability setup~~
+7. [ ] Begin Phase 5: Streamlit app development for loan officers
 
 ---
 
