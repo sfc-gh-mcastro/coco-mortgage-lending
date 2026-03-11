@@ -86,6 +86,7 @@ This document describes the high-level architecture of the Mortgage Lending Pred
 | Schema | `FEATURES` | Feature Store schema |
 | Schema | `MODELS` | Model Registry schema |
 | Schema | `PREDICTIONS` | Inference results and logs |
+| Schema | `OBSERVABILITY` | ML monitoring, drift detection, and alerting |
 | Warehouse | `COCO_ML_WH_S` | Small warehouse for development |
 | Warehouse | `COCO_ML_WH_M` | Medium warehouse for training |
 | Stage | `RAW.DATA_STAGE` | Internal stage for CSV uploads |
@@ -93,6 +94,12 @@ This document describes the high-level architecture of the Mortgage Lending Pred
 | Table | `RAW.MORTGAGE_APPLICATIONS_RAW` | Source data (369K records) |
 | Table | `FEATURES.MORTGAGE_FEATURES` | Engineered features |
 | Table | `PREDICTIONS.MORTGAGE_PREDICTIONS` | Prediction outputs with SHAP |
+| Table | `OBSERVABILITY.MODEL_PERFORMANCE_METRICS` | Performance metric history |
+| Table | `OBSERVABILITY.DATA_DRIFT_METRICS` | Drift detection results |
+| Table | `OBSERVABILITY.PREDICTION_LOG` | Prediction log with input features |
+| Table | `OBSERVABILITY.ALERT_HISTORY` | Alert tracking and resolution |
+| Table | `OBSERVABILITY.RETRAINING_LOG` | Retraining event history |
+| Table | `OBSERVABILITY.MONITORING_CONFIG` | Configurable thresholds |
 | Model | `MODELS.MORTGAGE_LENDING_XGBOOST` | Registered XGBoost model |
 
 ## Data Flow
