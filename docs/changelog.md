@@ -6,6 +6,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-03-11
+
+### Added
+- **Observability Infrastructure** (`scripts/setup/03_observability.sql`)
+  - New `OBSERVABILITY` schema with 6 tables, 6 views, 4 stored procedures
+  - Tables: `MODEL_PERFORMANCE_METRICS`, `DATA_DRIFT_METRICS`, `PREDICTION_LOG`, `ALERT_HISTORY`, `RETRAINING_LOG`, `MONITORING_CONFIG`
+  - Views: `V_LATEST_PERFORMANCE`, `V_PERFORMANCE_TREND`, `V_ACTIVE_DRIFT`, `V_UNRESOLVED_ALERTS`, `V_PREDICTION_VOLUME`, `V_RETRAINING_STATUS`
+  - Stored procedures: `LOG_PERFORMANCE_METRICS`, `LOG_DRIFT_METRIC`, `CHECK_RETRAINING_TRIGGERS`, `RESOLVE_ALERT`
+  - 15 default configuration rows with PRD-defined thresholds (Section 5.4.1)
+
+- **Monitoring Python Utilities** (`src/monitoring.py`)
+  - Performance metric computation (AUC-ROC, accuracy, precision, recall, F1)
+  - PSI-based numeric drift detection (threshold > 0.2)
+  - Chi-squared categorical drift detection (p-value < 0.05)
+  - Snowflake logging functions for metrics, drift results, and predictions
+  - Retraining trigger evaluation (performance degradation, drift, schedule)
+  - Dashboard helper functions for trend analysis and status retrieval
+  - Monitoring summary report generation
+
+- **Observability Notebook** (`notebooks/05_observability.ipynb`)
+  - End-to-end monitoring pipeline: load model → predict → evaluate → detect drift → log → alert
+  - 3 Snowflake Tasks (created suspended):
+    - `TASK_DAILY_VOLUME_CHECK` — daily prediction volume monitoring at 6 AM ET
+    - `TASK_WEEKLY_RETRAIN_CHECK` — weekly retraining trigger evaluation at 7 AM ET (Mondays)
+    - `TASK_DAILY_FAIRNESS_CHECK` — daily county-level approval rate deviation monitoring at 8 AM ET
+  - Visualization charts for performance trends, drift status, and prediction volume
+
+- **Operational Queries** (`scripts/setup/04_observability_queries.sql`)
+  - Quick-reference SQL for health checks, performance trends, drift analysis
+  - Alert management and retraining status queries
+  - Task monitoring and management queries
+
+### Changed
+- Updated `docs/project_status.md` — Phase 4 marked complete, progress 60% → 80%
+- Updated `docs/architecture.md` — added OBSERVABILITY schema and 6 tables to Snowflake Objects
+- Mitigated risk R3 (county-level bias) via fairness monitoring task
+- Added risk R4 (model drift) with observability-based mitigation
+
+### Technical Details
+- **Performance thresholds** (from PRD 5.4.1): AUC-ROC warning 0.82 / critical 0.78; Accuracy warning 0.82 / critical 0.78
+- **Drift detection**: PSI for numeric features, Chi-squared for categorical features
+- **Retraining triggers**: Performance critical breach, PSI > 0.25, or 90 days since last training
+- **Alert auto-generation**: Stored procedures automatically create alerts when thresholds are breached
+
 ## [0.2.0] - 2026-01-24
 
 ### Added
